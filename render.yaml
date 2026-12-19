@@ -44,6 +44,12 @@ services:
       # postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
       - key: DATABASE_URL
         sync: false
+      # Optional showcase data: set DEMO_SEED=true and a password (12+ characters) to create a demo
+      # company once at start-up; remove both afterwards to stop. Never use on real company data.
+      - key: DEMO_SEED
+        sync: false
+      - key: DEMO_SEED_PASSWORD
+        sync: false
       - key: DATABASE_POOL_SIZE
         value: "3"
       - key: DATABASE_MAX_OVERFLOW
