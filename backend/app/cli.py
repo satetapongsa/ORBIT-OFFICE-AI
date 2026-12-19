@@ -2,6 +2,8 @@
 
 python -m app.cli sync-rbac                 # permissions + system roles (safe everywhere)
 python -m app.cli seed-dev                  # development departments and accounts (dev only)
+python -m app.cli seed-demo                 # demo company: employees, tasks, leave, attendance
+python -m app.cli bootstrap-demo            # same, from DEMO_SEED=true (hosts without a shell)
 python -m app.cli reindex-documents [--all] # queue search indexing
 python -m app.cli ensure-bucket             # create the storage bucket (deploy step)
 python -m app.cli create-admin EMAIL FIRST LAST  # first administrator; password from stdin
@@ -200,12 +202,56 @@ def _bootstrap_admin() -> int:
     return 0
 
 
+def _seed_demo() -> int:
+    """Demo company for showcases. Password: DEMO_SEED_PASSWORD, else SEED_DEV_PASSWORD."""
+    import os
+
+    from app.core.errors import ValidationFailedError
+    from app.services.demo_seed import seed_demo
+    from app.services.passwords import validate_new_password
+
+    settings = get_settings()
+    password = os.environ.get("DEMO_SEED_PASSWORD") or (
+        settings.seed_dev_password.get_secret_value() if settings.seed_dev_password else ""
+    )
+    if not password:
+        print("seed-demo refused: set DEMO_SEED_PASSWORD (or SEED_DEV_PASSWORD)", file=sys.stderr)
+        return 2
+    try:
+        validate_new_password(settings, password, email="seed@orbit.example.com", field="password")
+    except ValidationFailedError as exc:
+        reasons = "; ".join(d.message for d in exc.details)
+        print(f"seed-demo refused: {reasons}", file=sys.stderr)
+        return 2
+    with sync_session_scope() as session:
+        counts = seed_demo(session, password, timezone=settings.app_timezone)
+    print("seed-demo: created " + ", ".join(f"{k}={v}" for k, v in counts.items()))
+    return 0
+
+
+def _bootstrap_demo() -> int:
+    """Runs on every start of app.serve_all; does nothing unless DEMO_SEED=true. Never stops
+    the container."""
+    import os
+
+    if (os.environ.get("DEMO_SEED") or "").strip().lower() not in {"1", "true", "yes"}:
+        print("bootstrap-demo: DEMO_SEED not set, skipped")
+        return 0
+    try:
+        _seed_demo()
+    except Exception as exc:
+        print(f"bootstrap-demo failed: {type(exc).__name__}", file=sys.stderr)
+    return 0
+
+
 COMMANDS = [
     "bootstrap-admin",
     "create-admin",
     "ensure-bucket",
     "sync-rbac",
     "seed-dev",
+    "seed-demo",
+    "bootstrap-demo",
     "reindex-documents",
     "purge",
     "storage-export",
@@ -240,6 +286,10 @@ def main(argv: list[str] | None = None) -> int:
             return _create_admin(args.values, args.employee_code)
         case "bootstrap-admin":
             return _bootstrap_admin()
+        case "seed-demo":
+            return _seed_demo()
+        case "bootstrap-demo":
+            return _bootstrap_demo()
         case _:
             return _seed_dev()
 

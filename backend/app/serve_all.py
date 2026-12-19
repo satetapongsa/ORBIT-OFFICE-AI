@@ -27,6 +27,7 @@ SETUP_STEPS = (
     ("app.cli", "sync-rbac"),
     ("app.cli", "ensure-bucket"),
     ("app.cli", "bootstrap-admin"),  # no-op unless ADMIN_BOOTSTRAP_* are set
+    ("app.cli", "bootstrap-demo"),  # no-op unless DEMO_SEED=true
 )
 
 
