@@ -98,6 +98,16 @@ def send_meeting_reminders() -> int:
         return send_due_reminders(session, get_settings().app_timezone)
 
 
+@celery_app.task(name="tasks.send_due_reminders")
+def send_task_reminders() -> int:
+    """Due-soon and overdue task reminders (scheduled by Celery beat, ADR-073)."""
+    from app.core.config import get_settings
+    from app.services.tasks.reminders import send_task_due_reminders
+
+    with sync_session_scope() as session:
+        return send_task_due_reminders(session, get_settings().app_timezone)
+
+
 @celery_app.task(name="maintenance.purge")
 def purge_expired_data() -> dict[str, int | bool]:
     """Daily retention clean-up (scheduled by Celery beat, see ``celery_app``)."""

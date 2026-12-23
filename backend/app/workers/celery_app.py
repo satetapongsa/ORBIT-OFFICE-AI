@@ -45,6 +45,11 @@ celery_app.conf.update(
             "schedule": 60.0,
             "options": {"queue": "default", "expires": 55},
         },
+        "task-due-reminders": {
+            "task": "tasks.send_due_reminders",
+            "schedule": 300.0,
+            "options": {"queue": "default", "expires": 280},
+        },
         # 03:15 Asia/Bangkok, a quiet hour for the office (ADR-051).
         "daily-purge": {
             "task": "maintenance.purge",
