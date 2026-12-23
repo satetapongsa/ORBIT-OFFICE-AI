@@ -26,6 +26,8 @@ AsUser = Callable[..., TestClient]
 PUBLIC = {
     ("GET", "/api/v1/health"),
     ("GET", "/api/v1/health/live"),
+    # No session: needs CRON_SECRET instead, and answers 404 without it (ADR-074).
+    ("GET", "/api/v1/internal/cron"),
     ("POST", "/api/v1/auth/login"),
     ("POST", "/api/v1/auth/refresh"),
     ("POST", "/api/v1/auth/logout"),
