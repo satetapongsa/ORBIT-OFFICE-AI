@@ -230,15 +230,28 @@ def _seed_demo() -> int:
 
 
 def _bootstrap_demo() -> int:
-    """Runs on every production build (vercel_build.py) if DEMO_SEED=true. Never stops
-    the build."""
+    """Runs on every production build (vercel_build.py). DEMO_SEED=true creates the demo
+    company; DEMO_LOGIN_ENABLED=true also creates it and the read-only account behind the demo
+    button. Never stops the build."""
     import os
+    import secrets
 
-    if (os.environ.get("DEMO_SEED") or "").strip().lower() not in {"1", "true", "yes"}:
-        print("bootstrap-demo: DEMO_SEED not set, skipped")
+    viewer = get_settings().demo_login_enabled
+    seed = (os.environ.get("DEMO_SEED") or "").strip().lower() in {"1", "true", "yes"}
+    if not (seed or viewer):
+        print("bootstrap-demo: DEMO_SEED and DEMO_LOGIN_ENABLED not set, skipped")
         return 0
     try:
+        if viewer and not os.environ.get("DEMO_SEED_PASSWORD"):
+            # Nobody signs in to the sample employees: an unknown password each build.
+            os.environ["DEMO_SEED_PASSWORD"] = secrets.token_urlsafe(32)
         _seed_demo()
+        if viewer:
+            from app.services.demo_seed import ensure_demo_viewer
+
+            with sync_session_scope() as session:
+                ensure_demo_viewer(session)
+            print("bootstrap-demo: demo sign-in account ready")
     except Exception as exc:
         print(f"bootstrap-demo failed: {type(exc).__name__}", file=sys.stderr)
     return 0

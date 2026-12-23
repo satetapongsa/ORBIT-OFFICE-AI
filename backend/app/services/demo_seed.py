@@ -8,6 +8,7 @@ employee was created by this run. Everyone gets the same demo password.
 from __future__ import annotations
 
 import random
+import uuid
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -15,6 +16,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.demo import DEMO_EMAIL
 from app.core.permissions import SystemRole
 from app.core.security import hash_password, utcnow
 from app.models.announcement import Announcement
@@ -27,7 +29,13 @@ from app.models.leave import (
     LeaveStatus,
     LeaveType,
 )
-from app.models.task import Task, TaskAssignee, TaskPriority, TaskStatus
+from app.models.task import (
+    OPEN_TASK_STATUSES,
+    Task,
+    TaskAssignee,
+    TaskPriority,
+    TaskStatus,
+)
 from app.services.rbac_sync import DEV_DEPARTMENTS, sync_rbac
 
 DEMO_DEPARTMENTS = [
@@ -202,6 +210,57 @@ def _weekdays_back(end: date, count: int) -> list[date]:
             days.append(cursor)
         cursor -= timedelta(days=1)
     return days
+
+
+def ensure_demo_viewer(session: Session) -> None:
+    """The password-less account behind the demo button: a sales manager's view (ADR-075)."""
+    sync_rbac(session)
+    existing = session.scalar(select(User.id).where(User.email == DEMO_EMAIL))
+    if existing is not None:
+        _give_the_viewer_tasks(session, existing)
+        return
+    department = session.scalar(select(Department).where(Department.code == "SALES"))
+    if department is None:
+        department = Department(code="SALES", name=dict(DEMO_DEPARTMENTS)["SALES"])
+        session.add(department)
+        session.flush()
+    roles = _roles(session)
+    user = User(
+        employee_code="DEMO-0001",
+        email=DEMO_EMAIL,
+        password_hash=None,
+        first_name="ผู้เยี่ยมชม",
+        last_name="ทดลองใช้",
+        display_name="ผู้เยี่ยมชม (ทดลองใช้)",
+        department_id=department.id,
+        job_title="บัญชีสาธิต",
+        is_active=True,
+    )
+    user.role_links = [
+        UserRole(role_id=roles[r.value].id) for r in (SystemRole.MANAGER, SystemRole.EMPLOYEE)
+    ]
+    session.add(user)
+    session.flush()
+    _give_the_viewer_tasks(session, user.id)
+
+
+def _give_the_viewer_tasks(session: Session, user_id: uuid.UUID) -> None:
+    """So "assigned to me" is not empty: a few of the department's open tasks."""
+    if session.scalar(select(TaskAssignee.task_id).where(TaskAssignee.user_id == user_id)):
+        return
+    tasks = session.scalars(
+        select(Task.id)
+        .join(Department, Department.id == Task.department_id)
+        .where(
+            Department.code == "SALES",
+            Task.status.in_(OPEN_TASK_STATUSES),
+            Task.deleted_at.is_(None),
+        )
+        .order_by(Task.created_at)
+        .limit(5)
+    )
+    session.add_all(TaskAssignee(task_id=t, user_id=user_id) for t in tasks)
+    session.flush()
 
 
 def seed_demo(session: Session, password: str, *, timezone: str = "Asia/Bangkok") -> dict[str, int]:
