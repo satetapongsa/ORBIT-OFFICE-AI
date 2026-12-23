@@ -120,7 +120,7 @@ describe("TicketAttachmentsCard", () => {
     mockApi({
       "GET /api/v1/tickets/k-1/attachments": () => json([file({})]),
       "GET /api/v1/tickets/k-1/attachments/a-1/download": () =>
-        new Response(new Blob(["png"], { type: "image/png" })),
+        new Response("png", { headers: { "Content-Type": "image/png" } }),
     });
     URL.createObjectURL = vi.fn(() => "blob:preview");
     URL.revokeObjectURL = vi.fn();
