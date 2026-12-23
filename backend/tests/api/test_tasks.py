@@ -11,7 +11,10 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
+from app.services.tasks.reminders import send_task_due_reminders
 from tests.conftest import Factory
 from tests.document_support import THAI_TEXT, MemoryStorage
 
@@ -73,8 +76,6 @@ def titles(client: TestClient, **params: Any) -> set[str]:
 
 def notifications_for(db: Factory, email: str) -> list[str]:
     with db.engine.connect() as conn:
-        from sqlalchemy import text
-
         rows = conn.execute(
             text(
                 "SELECT n.title FROM notifications n JOIN users u ON u.id = n.user_id"
@@ -457,3 +458,68 @@ def test_dashboard_task_summary(team: Team) -> None:
     assert tasks["due_soon"] == 1
     assert [t["title"] for t in tasks["upcoming"]] == ["เลยกำหนด", "ใกล้ครบกำหนด", "ไม่มีกำหนด"]
     assert tasks["upcoming"][0]["is_overdue"] is True
+
+
+# --- Due-date reminders (ADR-073) ----------------------------------------------------------
+
+
+def _remind(db: Factory) -> int:
+    with Session(db.engine) as session:
+        sent = send_task_due_reminders(session, "Asia/Bangkok")
+        session.commit()
+        return sent
+
+
+def _due(hours: float) -> str:
+    return (datetime.now(UTC) + timedelta(hours=hours)).isoformat()
+
+
+def _reminders(db: Factory, email: str) -> list[str]:
+    prefixes = ("งานใกล้ครบกำหนด", "งานเลยกำหนด")
+    return [t for t in notifications_for(db, email) if t.startswith(prefixes)]
+
+
+def test_reminds_assignees_once_before_and_once_after_the_due_time(team: Team) -> None:
+    task = create(team.manager, "ส่งรายงาน", due_at=_due(3), assignee_ids=[uid(team.alice)])
+    create(team.manager, "อีกนาน", due_at=_due(48), assignee_ids=[uid(team.alice)])
+    create(team.manager, "ไม่มีกำหนด", assignee_ids=[uid(team.alice)])
+
+    assert _remind(team.db) == 1
+    assert _remind(team.db) == 0
+    assert _reminders(team.db, "alice@example.com") == ["งานใกล้ครบกำหนด: ส่งรายงาน"]
+    assert _reminders(team.db, "manager@example.com") == []  # creator, but someone else does it
+
+    with team.db.engine.begin() as conn:
+        conn.execute(
+            text("UPDATE tasks SET due_at = now() - interval '1 minute' WHERE id = :i"),
+            {"i": task["id"]},
+        )
+    assert _remind(team.db) == 1
+    assert _remind(team.db) == 0
+    assert _reminders(team.db, "alice@example.com")[-1] == "งานเลยกำหนด: ส่งรายงาน"
+
+
+def test_unassigned_tasks_remind_the_creator_and_closed_tasks_stay_quiet(team: Team) -> None:
+    create(team.manager, "ยังไม่มีคนรับ", due_at=_due(-1))
+    done = create(team.manager, "เสร็จแล้ว", due_at=_due(2), assignee_ids=[uid(team.alice)])
+    response = team.alice.post(f"{BASE}/{done['id']}/status", json={"status": "COMPLETED"})
+    assert response.status_code < 300, response.text
+    gone = create(team.manager, "ลบแล้ว", due_at=_due(2), assignee_ids=[uid(team.alice)])
+    assert team.manager.delete(f"{BASE}/{gone['id']}").status_code < 300
+
+    assert _remind(team.db) == 1
+    assert _reminders(team.db, "manager@example.com") == ["งานเลยกำหนด: ยังไม่มีคนรับ"]
+    assert _reminders(team.db, "alice@example.com") == []
+
+
+def test_moving_the_due_date_arms_the_reminder_again_without_touching_updated_at(
+    team: Team,
+) -> None:
+    task = create(team.manager, "เลื่อนได้", due_at=_due(3), assignee_ids=[uid(team.alice)])
+    before = team.manager.get(f"{BASE}/{task['id']}").json()["updated_at"]
+    assert _remind(team.db) == 1
+    assert team.manager.get(f"{BASE}/{task['id']}").json()["updated_at"] == before
+
+    response = team.manager.patch(f"{BASE}/{task['id']}", json={"due_at": _due(5)})
+    assert response.status_code < 300, response.text
+    assert _remind(team.db) == 1
