@@ -766,3 +766,13 @@ can be edited; the file cannot be replaced. Chat files are not audit-logged per 
 previews load on every open). Deleting a group cascades its attachment rows; the objects are
 then removed by the daily orphan clean-up, which now treats `chat_attachments` keys as
 referenced. Migration `0022` (RLS-locked like the other tables).
+
+## ADR-073 — Task due-date reminders (2026-12-23)
+**Decision.** Every 5 minutes Celery beat notifies about open tasks: once when the due time is
+within 24 hours and once when it has passed. Recipients are the active assignees, or the creator
+while nobody is assigned. They are ordinary `TASK` notifications, so the existing e-mail
+preference applies. Moving the due time arms both reminders again; reminding does not change the
+task's `updated_at`. Migration 0023 marks tasks that are already overdue as reminded, so an
+upgrade does not send the whole backlog.
+**Alternatives.** Only the reminder before the due time (overdue work would go unnoticed); one
+daily digest (tasks created and due the same day would be missed).
