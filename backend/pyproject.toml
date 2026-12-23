@@ -84,3 +84,9 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = ["app.workers.*"]
 disallow_untyped_decorators = false
+
+[tool.vercel]
+entrypoint = "app.main:app"
+
+[tool.vercel.scripts]
+build = "python vercel_build.py"

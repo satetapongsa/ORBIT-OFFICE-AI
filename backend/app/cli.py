@@ -161,10 +161,10 @@ def _create_admin(values: list[str], employee_code: str) -> int:
 def _bootstrap_admin() -> int:
     """First administrator from environment variables, for hosts without a shell (ADR-059).
 
-    Runs on every start of ``app.serve_all``. Does nothing unless ADMIN_BOOTSTRAP_EMAIL and
+    Runs on every production build (vercel_build.py). Does nothing unless ADMIN_BOOTSTRAP_EMAIL and
     ADMIN_BOOTSTRAP_PASSWORD are set, and nothing once that account exists, so it never
-    changes a password that was changed in the app. Never stops the container: problems are
-    printed and the API starts anyway.
+    changes a password that was changed in the app. Never stops the build: problems are
+    printed and the build goes on.
     """
     import os
 
@@ -230,8 +230,8 @@ def _seed_demo() -> int:
 
 
 def _bootstrap_demo() -> int:
-    """Runs on every start of app.serve_all; does nothing unless DEMO_SEED=true. Never stops
-    the container."""
+    """Runs on every production build (vercel_build.py) if DEMO_SEED=true. Never stops
+    the build."""
     import os
 
     if (os.environ.get("DEMO_SEED") or "").strip().lower() not in {"1", "true", "yes"}:
