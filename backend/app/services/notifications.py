@@ -336,6 +336,21 @@ def task_commented(
     )
 
 
+def task_due(
+    session: Session, user_id: uuid.UUID, *, task_id: uuid.UUID, title: str, body: str
+) -> None:
+    notify(
+        session,
+        user_id=user_id,
+        type=NotificationType.TASK,
+        title=title,
+        body=body,
+        link_url=_task_link(task_id),
+        entity_type="task",
+        entity_id=task_id,
+    )
+
+
 # --- Reader operations -------------------------------------------------------------------
 
 

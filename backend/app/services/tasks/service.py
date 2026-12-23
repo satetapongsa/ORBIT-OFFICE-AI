@@ -267,6 +267,7 @@ async def update_task(
             changed.append("description")
     if "due_at" in changes and task.due_at != changes["due_at"]:
         task.due_at = changes["due_at"]
+        task.due_soon_notified_at = task.overdue_notified_at = None
         changed.append("due_at")
     if "department_id" in changes and changes["department_id"] != task.department_id:
         _deny(user.has(P.TASKS_MANAGE_ALL), "การย้ายงานไปแผนกอื่นต้องมีสิทธิ์จัดการงานทั้งหมด")
