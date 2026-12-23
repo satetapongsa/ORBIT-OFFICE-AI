@@ -14,7 +14,8 @@ from tests.conftest import Factory
 
 AsUser = Callable[..., TestClient]
 API = "/api/v1/calendar"
-SOON = (datetime.now(UTC) + timedelta(days=3)).replace(minute=0, second=0, microsecond=0)
+# Mid-morning in Bangkok, so the UTC and local calendar days agree at any time of day.
+SOON = (datetime.now(UTC) + timedelta(days=3)).replace(hour=3, minute=0, second=0, microsecond=0)
 
 
 def iso(dt: datetime) -> str:
