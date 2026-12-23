@@ -787,3 +787,12 @@ runs the migrations for production deployments only. Docker Compose is unchanged
 blueprint and `app.serve_all` are removed (this replaces ADR-056).
 **Alternatives.** Rewrite the back end in Next.js (about 24,000 lines); let the browser talk to
 the database (would publish its password).
+
+## ADR-075 — Read-only public demo (2026-12-24)
+**Decision.** With `DEMO_LOGIN_ENABLED`, `POST /api/v1/auth/demo` signs in a password-less
+account (`demo@orbit.example.com`, manager and employee roles in sales) for two hours. The one
+dependency every signed-in request passes refuses any method that is not GET/HEAD/OPTIONS for
+that account, so it cannot change data, its own password or spend AI credit; refresh and logout
+keep working. Switching the setting off ends the access at once. Off by default.
+**Alternatives.** A published password (anyone could change the data); a writable sandbox
+(needs a database per visitor or scheduled resets).

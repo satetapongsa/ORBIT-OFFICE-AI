@@ -370,3 +370,12 @@ Later, add `AI_CHAT_*` for the assistant and `SMTP_*` for e-mail to the API proj
 7. The per-IP login limit relies on the visitor address arriving through both Vercel projects;
    this is not verified. The per-account limit does not depend on it.
 8. Free plans change; check the current terms. Vercel Hobby is for non-commercial use.
+
+### 11.3 Public demo
+
+Set `DEMO_LOGIN_ENABLED=true` on the API project and redeploy. The login page shows
+**ทดลองใช้งาน (Demo)**: anyone signs in without a password to a read-only account with a sales
+manager's view. The build also creates the demo company (sample employees and activity).
+Everyone on the internet can then see what that account can see, including the names and e-mail
+addresses in the staff directory, so never switch it on where the data is real. Remove the
+variable and redeploy to close it; sample data stays in the database.
