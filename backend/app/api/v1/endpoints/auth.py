@@ -29,6 +29,7 @@ from app.models.identity import User
 from app.repositories import users as user_repo
 from app.schemas.auth import (
     ChangePasswordRequest,
+    DemoInfo,
     LoginRequest,
     MeResponse,
     MessageResponse,
@@ -119,6 +120,20 @@ async def login(
         password=payload.password,
         meta=meta,
     )
+    _set_session_cookies(response, settings, result.tokens)
+    return await _me(db, result.user, result.tokens)
+
+
+@router.get("/demo", response_model=DemoInfo, summary="Is the demo sign-in open?")
+async def demo_info(settings: SettingsDep) -> DemoInfo:
+    return DemoInfo(enabled=settings.demo_login_enabled)
+
+
+@router.post("/demo", response_model=MeResponse, summary="Sign in to the read-only demo")
+async def demo_login(
+    request: Request, response: Response, db: DbDep, settings: SettingsDep, meta: MetaDep
+) -> MeResponse:
+    result = await auth_service.demo_login(db, settings, get_rate_limiter(request), meta=meta)
     _set_session_cookies(response, settings, result.tokens)
     return await _me(db, result.user, result.tokens)
 

@@ -124,6 +124,10 @@ class Settings(BaseSettings):
     # Required by GET /api/v1/internal/cron; unset = the route answers 404.
     cron_secret: SecretStr | None = None
 
+    # One-click read-only demo sign-in on the login page (ADR-075). Shows whatever data the
+    # database holds to anyone, so never switch it on where the data is real.
+    demo_login_enabled: bool = False
+
     # --- Uploads (used from Phase 4) -------------------------------------------------
     upload_max_bytes: int = Field(default=25 * 1024 * 1024, ge=1)
 

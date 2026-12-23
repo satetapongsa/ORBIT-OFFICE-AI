@@ -5,12 +5,13 @@ from __future__ import annotations
 import hashlib
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.errors import AppError, RateLimitedError, UnauthenticatedError
+from app.core.demo import DEMO_EMAIL
+from app.core.errors import AppError, NotFoundError, RateLimitedError, UnauthenticatedError
 from app.core.logging import get_logger
 from app.core.notifications import PasswordResetNotifier
 from app.core.principal import CurrentUser, RequestMeta
@@ -61,6 +62,9 @@ class IssuedTokens:
     csrf_token: str
 
 
+DEMO_SESSION_LIFETIME = timedelta(hours=2)
+
+
 @dataclass(frozen=True, slots=True)
 class LoginResult:
     user: User
@@ -82,9 +86,10 @@ def _issue_tokens(
     now: datetime,
 ) -> IssuedTokens:
     refresh_token = new_opaque_token()
+    # The database may hand back the cap in its own time zone; cookie dates must be UTC.
     refresh_expires_at = min(
         now + timedelta(days=settings.refresh_token_ttl_days), family_expires_at
-    )
+    ).astimezone(UTC)
     session.add(
         UserSession(
             user_id=user.id,
@@ -180,6 +185,41 @@ async def login(
     )
     await session.commit()
     await limiter.reset(email_key)
+    return LoginResult(user=user, tokens=tokens)
+
+
+async def demo_login(
+    session: AsyncSession, settings: Settings, limiter: RateLimiter, *, meta: RequestMeta
+) -> LoginResult:
+    """Sign in as the read-only demo account, without a password (ADR-075)."""
+    if not settings.demo_login_enabled:
+        raise NotFoundError("ไม่พบรายการ")
+    if meta.ip_address:
+        hit = await limiter.hit(f"demo:ip:{meta.ip_address}", limit=60, window_seconds=900)
+        if not hit.allowed:
+            raise RateLimitedError(headers={"Retry-After": str(hit.retry_after_seconds)})
+    user = await user_repo.get_by_email(session, DEMO_EMAIL)
+    if user is None or not user.is_active:
+        raise NotFoundError("ยังไม่ได้เตรียมบัญชีทดลองใช้")
+    now = utcnow()
+    tokens = _issue_tokens(
+        session,
+        settings,
+        user=user,
+        family_id=uuid.uuid4(),
+        family_expires_at=now + DEMO_SESSION_LIFETIME,
+        meta=meta,
+        now=now,
+    )
+    audit.record(
+        session,
+        AuditAction.LOGIN,
+        actor_id=user.id,
+        meta=meta,
+        entity_type="user",
+        entity_id=user.id,
+    )
+    await session.commit()
     return LoginResult(user=user, tokens=tokens)
 
 

@@ -60,3 +60,7 @@ class RegisterRequest(BaseModel):
 
 class VerifyEmailRequest(BaseModel):
     token: str = Field(min_length=20, max_length=200)
+
+
+class DemoInfo(BaseModel):
+    enabled: bool

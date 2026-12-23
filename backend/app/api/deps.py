@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.db import get_db
+from app.core.demo import DEMO_EMAIL, DemoReadOnlyError
 from app.core.errors import (
     AppError,
     PermissionDeniedError,
@@ -139,6 +140,12 @@ async def get_current_user(request: Request, session: DbDep, settings: SettingsD
 
     if via_cookie:
         verify_csrf(request)
+    # The one place every signed-in request passes: the demo account only reads.
+    if user.email == DEMO_EMAIL:
+        if not settings.demo_login_enabled:
+            raise UnauthenticatedError()
+        if request.method not in SAFE_METHODS:
+            raise DemoReadOnlyError()
 
     permissions = await user_repo.permissions_for_user(session, user.id)
     return CurrentUser(
