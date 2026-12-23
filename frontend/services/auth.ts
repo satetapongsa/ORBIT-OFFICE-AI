@@ -45,6 +45,17 @@ export function login(email: string, password: string): Promise<Me> {
   return apiRequest("/auth/login", { method: "POST", schema: meSchema, body: { email, password } });
 }
 
+const demoInfoSchema = z.object({ enabled: z.boolean() });
+
+export function getDemoInfo(signal?: AbortSignal): Promise<{ enabled: boolean }> {
+  return apiRequest("/auth/demo", { schema: demoInfoSchema, signal });
+}
+
+/** Signs in to the read-only demo account; no password. */
+export function demoLogin(): Promise<Me> {
+  return apiRequest("/auth/demo", { method: "POST", schema: meSchema });
+}
+
 export function logout(): Promise<null> {
   return apiRequest("/auth/logout", { method: "POST", schema: emptySchema });
 }
