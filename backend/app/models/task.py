@@ -72,6 +72,9 @@ class Task(UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
         String(20), nullable=False, default=TaskPriority.MEDIUM.value
     )
     due_at: Mapped[datetime | None] = mapped_column()
+    # Set when each reminder was sent; cleared when the due time moves (ADR-073).
+    due_soon_notified_at: Mapped[datetime | None] = mapped_column()
+    overdue_notified_at: Mapped[datetime | None] = mapped_column()
     created_by: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
