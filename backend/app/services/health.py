@@ -102,6 +102,8 @@ async def readiness(
     settings: Settings, checks: dict[str, CheckFn] | None = None
 ) -> ReadinessResponse:
     selected = checks if checks is not None else DEFAULT_CHECKS
+    if settings.serverless:  # no Redis to check
+        selected = {name: fn for name, fn in selected.items() if name != "redis"}
     results = await asyncio.gather(
         *(
             _run_check(name, fn, settings.health_check_timeout_seconds)

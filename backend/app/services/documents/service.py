@@ -94,7 +94,15 @@ class CeleryDocumentProcessor:
     PENDING (logged); users with EDIT access can retry from the UI."""
 
     async def enqueue(self, version_id: uuid.UUID, *, force: bool = False) -> None:
+        from app.core.config import get_settings
         from app.workers.celery_app import celery_app
+
+        if get_settings().serverless:
+            from app.serverless.jobs import defer
+            from app.workers.tasks import extract_document_text
+
+            defer(lambda: extract_document_text(str(version_id), force))
+            return
 
         def _send() -> None:
             celery_app.send_task(

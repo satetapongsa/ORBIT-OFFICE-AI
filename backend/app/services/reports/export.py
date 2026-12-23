@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.errors import ServiceUnavailableError
 from app.core.principal import CurrentUser
 from app.models.task import TaskStatus
 from app.repositories import analytics as repo
@@ -349,7 +350,11 @@ def to_html(report: ReportData) -> str:
 
 
 def to_pdf(report: ReportData) -> bytes:
-    from weasyprint import HTML
+    try:
+        from weasyprint import HTML
+    except (ImportError, OSError):
+        # Needs system libraries (Pango) that serverless hosts do not have.
+        raise ServiceUnavailableError("เซิร์ฟเวอร์นี้สร้าง PDF ไม่ได้ กรุณาดาวน์โหลดเป็น Excel แทน") from None
 
     pdf: bytes = HTML(string=to_html(report)).write_pdf()
     return pdf

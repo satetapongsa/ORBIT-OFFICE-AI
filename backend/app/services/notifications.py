@@ -84,6 +84,12 @@ def _celery_dispatch(ids: list[uuid.UUID]) -> None:
 
     if not ids or not mail_enabled(get_settings()):
         return
+    if get_settings().serverless:
+        from app.serverless.jobs import defer
+        from app.workers.tasks import send_notification_emails
+
+        defer(lambda: send_notification_emails([str(i) for i in ids]))
+        return
     from app.workers.celery_app import celery_app
 
     try:
