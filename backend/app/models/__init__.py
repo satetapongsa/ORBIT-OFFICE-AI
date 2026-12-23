@@ -43,6 +43,7 @@ from app.models.notification import (
     NotificationPreference,
     NotificationType,
 )
+from app.models.serverless import ChatVersion, RateLimitWindow, StoredFile
 from app.models.task import (
     Task,
     TaskAssignee,
@@ -78,6 +79,7 @@ __all__ = [
     "ChatMessage",
     "ChatRole",
     "ChatSession",
+    "ChatVersion",
     "Conversation",
     "Department",
     "DirectMessage",
@@ -112,8 +114,10 @@ __all__ = [
     "Permission",
     "PrincipalType",
     "ProcessingStatus",
+    "RateLimitWindow",
     "Role",
     "SoftDeleteMixin",
+    "StoredFile",
     "Task",
     "TaskAssignee",
     "TaskAttachment",
