@@ -91,7 +91,8 @@ class RequestContextMiddleware:
 PROXY_SECRET_HEADER = b"x-orbit-proxy-secret"
 # Set by Vercel's edge to the visitor's IP; clients cannot supply their own (ADR-055).
 _PROXY_CLIENT_IP_HEADER = b"x-vercel-forwarded-for"
-_PROXY_EXEMPT_PATHS = frozenset({"/api/v1/health/live"})  # the host platform's probe
+# The host platform's probe, and the scheduler (which has its own secret).
+_PROXY_EXEMPT_PATHS = frozenset({"/api/v1/health/live", "/api/v1/internal/cron"})
 
 
 class TrustedProxyMiddleware:

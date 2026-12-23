@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from enum import StrEnum
 from functools import lru_cache
 from typing import Annotated, Literal
@@ -15,6 +16,9 @@ from app.models.vector import EMBEDDING_DIMENSIONS
 DEV_JWT_SECRET_PLACEHOLDER = "change-me-in-production-use-64-random-bytes"  # noqa: S105
 DEV_STORAGE_SECRET_PLACEHOLDER = "orbit-minio-dev-secret"  # noqa: S105
 DEV_DATABASE_PASSWORD = "orbit_dev_password"  # noqa: S105
+
+
+SERVERLESS_UPLOAD_MAX_BYTES = 4 * 1024 * 1024
 
 
 class Environment(StrEnum):
@@ -113,6 +117,13 @@ class Settings(BaseSettings):
     storage_bucket: str = "orbit-documents"
     storage_auto_create_bucket: bool = True  # convenience for local development only
 
+    # --- Serverless hosting (ADR-074) -------------------------------------------------
+    # No worker, Redis or object storage: everything goes through PostgreSQL. On by itself
+    # on Vercel; SERVERLESS=false/true overrides.
+    serverless: bool = Field(default_factory=lambda: os.environ.get("VERCEL") == "1")
+    # Required by GET /api/v1/internal/cron; unset = the route answers 404.
+    cron_secret: SecretStr | None = None
+
     # --- Uploads (used from Phase 4) -------------------------------------------------
     upload_max_bytes: int = Field(default=25 * 1024 * 1024, ge=1)
 
@@ -197,7 +208,7 @@ class Settings(BaseSettings):
                     return SecretStr("postgresql+psycopg://" + raw[len(prefix) :])
         return value
 
-    @field_validator("proxy_shared_secret", mode="before")
+    @field_validator("proxy_shared_secret", "cron_secret", mode="before")
     @classmethod
     def _blank_is_unset(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
@@ -242,6 +253,10 @@ class Settings(BaseSettings):
                 f"AI_EMBEDDING_DIMENSIONS must be {EMBEDDING_DIMENSIONS} (the vector column size "
                 "fixed by migration 0007); another size needs a new migration and a re-index."
             )
+        if self.serverless:
+            # Vercel refuses request bodies above 4.5 MB.
+            self.upload_max_bytes = min(self.upload_max_bytes, SERVERLESS_UPLOAD_MAX_BYTES)
+            self.database_use_null_pool = True
         if self.is_production:
             self._validate_production()
         return self
@@ -253,6 +268,7 @@ class Settings(BaseSettings):
             ("REDIS_URL", self.redis_url),
             ("STORAGE_ACCESS_KEY", self.storage_access_key),
             ("STORAGE_SECRET_KEY", self.storage_secret_key),
+            ("CRON_SECRET", self.cron_secret or SecretStr("")),
         ):
             if "CHANGE_ME" in value.get_secret_value():
                 raise ValueError(f"{name} still contains a CHANGE_ME placeholder")
@@ -269,7 +285,10 @@ class Settings(BaseSettings):
             raise ValueError(
                 "JWT_SECRET_KEY must be a strong random value (>= 32 chars) in production"
             )
-        if self.storage_secret_key.get_secret_value() == DEV_STORAGE_SECRET_PLACEHOLDER:
+        if (
+            not self.serverless
+            and self.storage_secret_key.get_secret_value() == DEV_STORAGE_SECRET_PLACEHOLDER
+        ):
             raise ValueError(
                 "STORAGE_SECRET_KEY must not use the development default in production"
             )
@@ -277,7 +296,7 @@ class Settings(BaseSettings):
             raise ValueError("DEBUG must be false in production")
         if f":{DEV_DATABASE_PASSWORD}@" in self.database_url.get_secret_value():
             raise ValueError("DATABASE_URL must not use the development password in production")
-        if self.storage_access_key.get_secret_value() == "orbit-minio":
+        if not self.serverless and self.storage_access_key.get_secret_value() == "orbit-minio":
             raise ValueError(
                 "STORAGE_ACCESS_KEY must not use the development default in production"
             )

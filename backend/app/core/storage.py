@@ -128,4 +128,12 @@ class ObjectStorage:
 
 @lru_cache
 def get_storage() -> ObjectStorage:
-    return ObjectStorage(get_settings())
+    return build_storage(get_settings())
+
+
+def build_storage(settings: Settings) -> ObjectStorage:
+    if settings.serverless:
+        from app.serverless.storage import DatabaseStorage
+
+        return DatabaseStorage()
+    return ObjectStorage(settings)

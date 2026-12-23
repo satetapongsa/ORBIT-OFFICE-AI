@@ -25,7 +25,10 @@ from app.core.middleware import (
 from app.core.notifications import build_reset_notifier
 from app.core.rate_limit import RedisRateLimiter
 from app.core.redis import close_redis, get_redis
-from app.core.storage import ObjectStorage, get_storage
+from app.core.storage import build_storage, get_storage
+from app.serverless.chat_hub import PostgresChatHub
+from app.serverless.jobs import InlineJobsMiddleware
+from app.serverless.rate_limit import PostgresRateLimiter
 from app.services.ai.embeddings import build_embedding_provider
 from app.services.ai.providers import build_chat_provider, build_quick_provider
 from app.services.documents.service import CeleryDocumentProcessor
@@ -82,7 +85,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.rate_limiter = RedisRateLimiter(get_redis(), fail_open=settings.rate_limit_fails_open)
     app.state.reset_notifier = build_reset_notifier(settings)
-    app.state.document_storage = ObjectStorage(settings)
+    app.state.document_storage = build_storage(settings)
     app.state.document_processor = CeleryDocumentProcessor()
     app.state.chat_provider = build_chat_provider(settings)
     app.state.quick_provider = build_quick_provider(settings)
@@ -92,7 +95,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.embedding_provider = build_embedding_provider(settings)
 
+    if settings.serverless:
+        app.state.rate_limiter = PostgresRateLimiter(fail_open=settings.rate_limit_fails_open)
+        app.state.chat_hub = PostgresChatHub()
+
     register_exception_handlers(app)
+    if settings.serverless:
+        app.add_middleware(InlineJobsMiddleware)
 
     if settings.cors_origins:
         app.add_middleware(
