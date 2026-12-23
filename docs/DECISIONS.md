@@ -776,3 +776,14 @@ task's `updated_at`. Migration 0023 marks tasks that are already overdue as remi
 upgrade does not send the whole backlog.
 **Alternatives.** Only the reminder before the due time (overdue work would go unnoticed); one
 daily digest (tasks created and due the same day would be missed).
+
+## ADR-074 — Vercel + Neon without a server process (2026-12-23)
+**Decision.** The API also runs as a Vercel function (second project, root `backend`) with Neon.
+Under `SERVERLESS` (automatic on Vercel): files are rows in PostgreSQL, login limits and chat
+versions are PostgreSQL tables (migration 0024), work that went to Celery runs before the
+response is sent, and `GET /api/v1/internal/cron` (bearer `CRON_SECRET`) runs the reminders
+and the daily clean-up. Uploads are capped at 4 MB and PDF reports are unavailable. The build
+runs the migrations for production deployments only. Docker Compose is unchanged. The Render
+blueprint and `app.serve_all` are removed (this replaces ADR-056).
+**Alternatives.** Rewrite the back end in Next.js (about 24,000 lines); let the browser talk to
+the database (would publish its password).

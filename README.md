@@ -34,8 +34,8 @@ docker compose exec backend python -m app.cli seed-dev   # development accounts
 
 Demo data: `docker compose exec backend python -m app.cli seed-demo` adds about 40 employees
 (`somchai.01@orbit.example.com`, `suda.04@orbit.example.com`, ...) with HR profiles, tasks,
-leave requests, attendance and announcements; same password as the dev accounts. On Render set
-`DEMO_SEED=true` and `DEMO_SEED_PASSWORD` once; it runs at start-up and never duplicates.
+leave requests, attendance and announcements; same password as the dev accounts. On Vercel set
+`DEMO_SEED=true` and `DEMO_SEED_PASSWORD` once; it runs during the build and never duplicates.
 
 Running without Docker, tests and troubleshooting: [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
 Production (HTTPS, first administrator, backups): [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).

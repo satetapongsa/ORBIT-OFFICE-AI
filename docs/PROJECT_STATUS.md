@@ -323,13 +323,11 @@
 - Nothing. All phases (0–9) are complete.
 
 ## Remaining
-- Go-live: the front end is on Vercel; the API side is not deployed yet. Chosen now: free
-  Render Blueprint (`render.yaml`, `app.serve_all`, Neon, R2; `docs/DEPLOYMENT.md` section 11,
-  ADR-056). Alternative: Oracle Cloud Always Free VM + DuckDNS + Let's Encrypt running the single-host stack
-  (`docs/DEPLOYMENT.md` section 10); nginx's login limit is keyed by the Vercel-reported
-  visitor IP so all users do not share Vercel's addresses.
-- Not built (possible next work): due-date reminders, settings UI for AI / SMTP, OCR for
-  scanned PDFs, antivirus scanning, browser-driven UI tests (Playwright).
+- Go-live: the front end is on Vercel; the API goes to a second Vercel project with Neon
+  (`docs/DEPLOYMENT.md` section 11, ADR-074). Not deployed yet. Render is no longer used.
+  Alternative: the single-host stack (section 10).
+- Not built (possible next work): settings UI for AI / SMTP, OCR for scanned PDFs, antivirus
+  scanning, browser-driven UI tests (Playwright).
 
 ## Technical Decisions
 See `docs/DECISIONS.md`. Key ones: same-origin API via proxy (ADR-002); psycopg 3 for async and
