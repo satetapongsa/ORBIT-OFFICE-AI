@@ -29,6 +29,8 @@ PUBLIC = {
     # No session: needs CRON_SECRET instead, and answers 404 without it (ADR-074).
     ("GET", "/api/v1/internal/cron"),
     ("POST", "/api/v1/auth/login"),
+    ("GET", "/api/v1/auth/demo"),
+    ("POST", "/api/v1/auth/demo"),  # 404 unless DEMO_LOGIN_ENABLED; read-only account
     ("POST", "/api/v1/auth/refresh"),
     ("POST", "/api/v1/auth/logout"),
     ("POST", "/api/v1/auth/password-reset/request"),
